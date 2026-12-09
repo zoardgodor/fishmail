@@ -24,31 +24,27 @@ case 1
     set domain (curl -s https://api.mail.tm/domains | jq -r '.["hydra:member"][0].domain')
     # echo "$domain"
     read -P "Enter a name for your email (e.g. john) (Do not use spaces or @ or . or other special characters): " name
-    if string match -q "* *" $name
-        echo "Name cannot contain spaces"
-        read -P "Press enter to continue"
-        continue
+    if not string match -qr '^[a-zA-Z0-9]+$' $name
+        echo "Invalid name. Please use only letters and numbers."
+        sleep 5
+    continue
     end
-    if string match -q "*@*" $name
-        echo "Name cannot contain @"
-        read -P "Press enter to continue"
-        continue
-    end
-    if string match -q "*.*" $name
-        echo "Name cannot contain ."
-        read -P "Press enter to continue"
-        continue
-    end
+
     set email "$name@$domain"
     echo "$email"
     read -P "Create a password: " password
+    if string match -q '*"*' -- $password; or string match -q '*\\*' -- $password
+        echo "Password cannot contain double quotes or backslashes. Please try again."
+        sleep 5
+        continue
+    end
     echo "Write down your email and password if you want to use it later: $email Password: $password"
     read -P "Press enter to continue"
     clear
     set create (curl -s -X POST https://api.mail.tm/accounts \
                 -H "Content-Type: application/json" \
                 -d "{\"address\":\"$email\",\"password\":\"$password\"}")
-    set asd (echo $create | jq -r '.id || empty')
+    set asd (echo $create | jq -r '.id // empty')
     if test -z "$asd"
         echo "Error creating account:"
         echo $create
@@ -59,6 +55,11 @@ case 1
     set token (curl -s -X POST https://api.mail.tm/token \
                 -H "Content-Type: application/json" \
                 -d "{\"address\":\"$email\",\"password\":\"$password\"}" | jq -r '.token')
+    if test -z "$token"
+        echo "Error logging in with your new account. Check your internet connection and try again."
+        read -P "Press enter to continue"
+        continue
+    end
     if test "$token" = "null"
         echo "Error logging in with your new account. Try again with the Login option."
         read -P "Press enter to continue"
